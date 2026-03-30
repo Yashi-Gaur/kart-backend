@@ -1,82 +1,93 @@
-import os
-import json
-from anthropic import Anthropic
 from typing import List, Dict
+import re
 
 class AIParser:
     """
-    Uses Claude to parse natural language shopping lists into structured data.
+    Mock AI parser for development without API costs.
+    Uses simple keyword matching instead of Claude API.
     
-    Example:
-        Input: "2kg potatoes, PS5 controller, bean bag"
-        Output: [
-            {"name": "potatoes", "category": "grocery", "quantity": 2, "unit": "kg", "platforms": ["blinkit", "zepto"]},
-            {"name": "PS5 controller", "category": "electronics", "quantity": 1, "platforms": ["amazon", "flipkart"]},
-            {"name": "bean bag", "category": "furniture", "quantity": 1, "platforms": ["amazon", "pepperfry"]}
-        ]
+    TODO: Replace with real Claude API when ready to add credits.
     """
     
     def __init__(self):
-        api_key = os.getenv("ANTHROPIC_API_KEY")
-        if not api_key:
-            raise ValueError("ANTHROPIC_API_KEY not found in environment variables")
-        self.client = Anthropic(api_key=api_key)
+        print("⚠️  Using MOCK AI parser (no API costs)")
+        print("💡 Add Anthropic credits later to use real Claude AI")
     
     async def parse_shopping_list(self, list_text: str) -> List[Dict]:
         """
-        Parse shopping list using Claude API.
-        
-        Why async? Because we'll later call multiple APIs in parallel.
-        Claude API call is I/O bound, so async allows other work while waiting.
+        Parse shopping list using simple keyword matching.
+        Good enough for development and testing.
         """
         
-        # Prompt engineering: be very specific about what we want
-        prompt = f"""Parse this shopping list into structured JSON. For each item, determine:
-            1. name (cleaned product name)
-            2. category (grocery/electronics/furniture/clothing/other)
-            3. quantity (number, default 1)
-            4. unit (kg/L/piece/null)
-            5. platforms (array of best Indian shopping platforms for this category)
-
-            Platform mapping guide:
-            - grocery/daily essentials → ["blinkit", "zepto", "swiggy_instamart", "bigbasket"]
-            - electronics/gadgets → ["amazon", "flipkart", "croma"]
-            - furniture/home → ["amazon", "flipkart", "pepperfry", "urban_ladder"]
-            - fashion/clothing → ["amazon", "flipkart", "myntra", "ajio"]
-            - books/media → ["amazon", "flipkart"]
-
-            Shopping list: "{list_text}"
-
-            Return ONLY a JSON array, no markdown, no explanation. Format:
-            [
-            {{"name": "...", "category": "...", "quantity": 1, "unit": "...", "platforms": ["..."]}},
-            ...
-            ]"""
-
-        try:
-            # Call Claude API
-            # We use claude-sonnet-4-20250514 (fast, cheap, good for structured tasks)
-            message = self.client.messages.create(
-                model="claude-sonnet-4-20250514",
-                max_tokens=1000,
-                messages=[
-                    {"role": "user", "content": prompt}
-                ]
-            )
+        # Split by comma or newline
+        items_raw = re.split(r'[,\n]+', list_text)
+        items_raw = [item.strip() for item in items_raw if item.strip()]
+        
+        parsed = []
+        
+        for item in items_raw:
+            item_lower = item.lower()
             
-            # Extract text response
-            response_text = message.content[0].text
+            # Extract quantity if present (e.g., "2kg potatoes" or "3 apples")
+            quantity = 1
+            unit = None
             
-            # Parse JSON (Claude should return valid JSON based on our prompt)
-            parsed_items = json.loads(response_text)
+            # Try to find quantity patterns
+            qty_match = re.search(r'(\d+)\s*(kg|g|l|ml|piece|pieces)?', item_lower)
+            if qty_match:
+                quantity = int(qty_match.group(1))
+                unit = qty_match.group(2) if qty_match.group(2) else None
+                # Remove quantity from name
+                item = re.sub(r'\d+\s*(kg|g|l|ml|piece|pieces)?', '', item, count=1).strip()
             
-            return parsed_items
+            # Categorize by keywords
+            if any(word in item_lower for word in [
+                'potato', 'tomato', 'onion', 'garlic', 'ginger',
+                'milk', 'bread', 'egg', 'rice', 'dal', 'atta', 'flour',
+                'oil', 'butter', 'cheese', 'yogurt', 'curd',
+                'apple', 'banana', 'mango', 'orange', 'fruit',
+                'vegetable', 'veggie', 'grocery', 'food'
+            ]):
+                category = "grocery"
+                platforms = ["blinkit", "zepto", "swiggy_instamart", "bigbasket"]
             
-        except json.JSONDecodeError as e:
-            # If Claude returns invalid JSON, log it and raise
-            print(f"Failed to parse Claude response as JSON: {response_text}")
-            raise ValueError(f"AI returned invalid JSON: {e}")
-        except Exception as e:
-            # Catch any other API errors
-            print(f"AI parsing error: {e}")
-            raise
+            elif any(word in item_lower for word in [
+                'ps5', 'ps4', 'xbox', 'playstation', 'controller',
+                'laptop', 'phone', 'iphone', 'samsung', 'macbook',
+                'headphone', 'earphone', 'airpods', 'speaker',
+                'tv', 'television', 'monitor', 'keyboard', 'mouse',
+                'camera', 'tablet', 'ipad', 'electronics', 'gadget'
+            ]):
+                category = "electronics"
+                platforms = ["amazon", "flipkart", "croma"]
+            
+            elif any(word in item_lower for word in [
+                'sofa', 'couch', 'chair', 'table', 'desk',
+                'bed', 'mattress', 'wardrobe', 'cabinet',
+                'bean bag', 'beanbag', 'shelf', 'bookshelf',
+                'furniture', 'home', 'decor'
+            ]):
+                category = "furniture"
+                platforms = ["amazon", "flipkart", "pepperfry", "urban_ladder"]
+            
+            elif any(word in item_lower for word in [
+                'shirt', 'tshirt', 't-shirt', 'jeans', 'pants',
+                'dress', 'skirt', 'jacket', 'shoes', 'sneakers',
+                'clothes', 'clothing', 'fashion', 'wear'
+            ]):
+                category = "fashion"
+                platforms = ["amazon", "flipkart", "myntra", "ajio"]
+            
+            else:
+                category = "other"
+                platforms = ["amazon", "flipkart"]
+            
+            parsed.append({
+                "name": item.strip(),
+                "category": category,
+                "quantity": quantity,
+                "unit": unit,
+                "platforms": platforms
+            })
+        
+        return parsed
