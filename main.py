@@ -2,6 +2,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import os
+from services.search_engine import SearchEngine
+from models import SearchResponseWithProducts, ItemWithProducts, Product
 
 from models import SearchRequest, SearchResponse, ParsedItem
 from services.ai_parser import AIParser
@@ -34,46 +36,48 @@ async def root():
     """Health check endpoint"""
     return {"status": "ok", "message": "Kart Backend v0.1"}
 
-@app.post("/api/search", response_model=SearchResponse)
+@app.post("/api/search", response_model=SearchResponseWithProducts)
 async def search_items(request: SearchRequest):
     """
-    Main search endpoint.
-    
-    Receives: {"list_text": "potatoes, PS5, bean bag"}
-    Returns: {"items": [...], "raw_input": "..."}
+    Main search endpoint with product results.
     
     Flow:
-    1. Receive raw shopping list from iOS app
-    2. Send to Claude API for parsing
-    3. Return structured items
-    
-    Later (Phase 1 continuation):
-    4. Take parsed items → search SerpAPI/Amazon/Flipkart in parallel
-    5. Rank results
-    6. Return top products with prices/images
+    1. Parse shopping list with AI
+    2. Search each item on SerpAPI (Google Shopping)
+    3. Rank and return products with prices, images, ratings
     """
     
     if not request.list_text.strip():
         raise HTTPException(status_code=400, detail="list_text cannot be empty")
     
     try:
-        # Parse the shopping list using Claude
+        # Step 1: Parse the shopping list using AI/mock parser
+        print(f"📝 Parsing: {request.list_text}")
         parsed_data = await ai_parser.parse_shopping_list(request.list_text)
-        
-        # Convert to Pydantic models (validates structure)
         items = [ParsedItem(**item) for item in parsed_data]
         
-        # Return response
-        return SearchResponse(
-            items=items,
+        # Step 2: Search for products
+        search_engine = SearchEngine()
+        items_with_products = await search_engine.search_items(
+            [item.dict() for item in items]
+        )
+        
+        # Step 3: Convert to response format
+        results = []
+        for item_data in items_with_products:
+            results.append(ItemWithProducts(
+                item=ParsedItem(**item_data["item"]),
+                products=[Product(**p) for p in item_data["products"]]
+            ))
+        
+        return SearchResponseWithProducts(
+            items=results,
             raw_input=request.list_text
         )
         
     except ValueError as e:
-        # Invalid input or AI parsing failed
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
-        # Unexpected error
         print(f"Unexpected error: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
 
