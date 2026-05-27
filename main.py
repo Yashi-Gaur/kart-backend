@@ -1,6 +1,8 @@
+from dotenv import load_dotenv
+load_dotenv()  # Must run before any imports that read env vars at module level
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from dotenv import load_dotenv
 import os
 from services.search_engine import SearchEngine
 from models import SearchResponseWithProducts, ItemWithProducts, Product
@@ -8,8 +10,7 @@ from models import SearchResponseWithProducts, ItemWithProducts, Product
 from models import SearchRequest, SearchResponse, ParsedItem
 from services.ai_parser import AIParser
 
-# Load environment variables from .env
-load_dotenv()
+from routers import auth
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -27,6 +28,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth.router)
 
 # Initialize AI parser (singleton pattern)
 ai_parser = AIParser()

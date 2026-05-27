@@ -42,3 +42,61 @@ class SearchResponseWithProducts(BaseModel):
     """Response with both parsed items and product results"""
     items: List[ItemWithProducts]
     raw_input: str
+
+# Location models
+class LocationCreate(BaseModel):
+    """Request to create a location"""
+    label: str
+    address_line1: str
+    address_line2: Optional[str] = None
+    landmark: Optional[str] = None
+    city: str
+    state: str
+    pincode: str
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    phone_number: Optional[str] = None
+    delivery_instructions: Optional[str] = None
+    is_default: bool = False
+
+class LocationUpdate(BaseModel):
+    """Request to update a location"""
+    label: Optional[str] = None
+    address_line1: Optional[str] = None
+    address_line2: Optional[str] = None
+    landmark: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    pincode: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    phone_number: Optional[str] = None
+    delivery_instructions: Optional[str] = None
+    is_default: Optional[bool] = None
+
+class LocationResponse(BaseModel):
+    """Location response"""
+    id: str
+    user_id: str
+    label: str
+    address_line1: str
+    address_line2: Optional[str]
+    landmark: Optional[str]
+    city: str
+    state: str
+    pincode: str
+    latitude: Optional[float]
+    longitude: Optional[float]
+    is_default: bool
+    is_verified: bool
+    phone_number: Optional[str]
+    delivery_instructions: Optional[str]
+    created_at: str
+    last_used_at: str
+
+# Search with user context
+class SearchRequestWithUser(BaseModel):
+    """Search request with user and location info"""
+    list_text: str
+    user_id: Optional[str] = None  # If authenticated
+    location_id: Optional[str] = None
